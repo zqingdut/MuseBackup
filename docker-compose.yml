@@ -1,0 +1,14 @@
+services:
+  musebackup:
+    build: .
+    container_name: musebackup
+    restart: unless-stopped
+    ports:
+      - "${MUSEBACKUP_PORT:-7332}:7332"
+    environment:
+      - MUSEBACKUP_HOST=0.0.0.0
+      - MUSEBACKUP_PORT=7332
+      - MUSEBACKUP_VAULT=/data/vault
+      - MUSEBACKUP_PUBLIC_URL=${MUSEBACKUP_PUBLIC_URL:-http://127.0.0.1:7332}
+    volumes:
+      - ./vault:/data/vault

@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MuseBackup — Server Vault &amp; One-Click Account Migration</title>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --surface: #131822;
+      --surface-2: #192130;
+      --border: #263145;
+      --text: #e8eef7;
+      --muted: #8ea0ba;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(12, 15, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #05130d;
+      font-family: var(--mono);
+      font-size: 14px;
+    }
+    .brand h1 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill.live { border-color: rgba(16, 185, 129, 0.4); color: #34d399; background: var(--accent-soft); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #04150e; border-color: var(--accent); }
+    .btn.primary:hover { background: #34d399; }
+    main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 820px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-size: 28px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+    .tab {
+      padding: 10px 16px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .card-head h2 { margin: 0; font-size: 15px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: var(--accent-soft); }
+    .badge.warn { color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); background: var(--amber-soft); }
+    .snap-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1.6fr 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      margin-bottom: 10px;
+    }
+    @media (max-width: 820px) { .snap-row { grid-template-columns: 1fr; } }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .split { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
+    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+    .file-list { display: flex; flex-direction: column; gap: 6px; }
+    .file-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .file-btn.active { border-color: var(--accent); background: var(--accent-soft); color: #34d399; }
+    pre.code {
+      margin: 0;
+      padding: 16px;
+      border-radius: 10px;
+      background: #090c10;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #dbe7f5;
+    }
+    .todo-item {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .todo-meta { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+    .todo-field { font-size: 13px; margin: 4px 0; color: #cbd5e1; }
+    .todo-field strong { color: var(--muted); font-weight: 600; }
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .search-bar input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #090c10;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(760px, 100%);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+    .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-row label { font-size: 12px; color: var(--muted); }
+    .form-row input {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #090c10;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">MB</div>
+      <div>
+        <h1>MuseBackup</h1>
+        <p>Server-Side Vault · Skills, Memories, Core Files &amp; Active Todos Migration</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="statusPill" class="pill" onclick="openAuthModal()"><span class="dot"></span><span id="statusText">Connect Server</span></button>
+      <button class="btn primary" onclick="openMigrateModal()">One-Click Agent Migration</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Snapshots</div>
+        <div class="stat-val" id="statSnaps">0</div>
+        <div class="stat-sub" id="statLatest">No backup yet</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Core Files</div>
+        <div class="stat-val" id="statCore">0</div>
+        <div class="stat-sub">SOUL / IDENTITY / USER / MEMORY / AGENTS / TOOLS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Skills &amp; Memories</div>
+        <div class="stat-val" id="statSM">0 / 0</div>
+        <div class="stat-sub">Custom skills / Markdown memory files</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Todos</div>
+        <div class="stat-val" id="statTodos">0</div>
+        <div class="stat-sub">With full context &amp; next-step progress</div>
+      </div>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="snapshots" onclick="switchTab('snapshots')">Snapshot Timeline</button>
+      <button class="tab" data-tab="core" onclick="switchTab('core')">Core Files Inspector</button>
+      <button class="tab" data-tab="vault" onclick="switchTab('vault')">Skills &amp; Memories</button>
+      <button class="tab" data-tab="todos" onclick="switchTab('todos')">Todos &amp; Progress</button>
+    </nav>
+
+    <section id="panel-snapshots" class="panel active">
+      <div class="card">
+        <div class="card-head">
+          <h2>Versioned Muse Snapshots</h2>
+          <button class="btn" onclick="refreshAll()">Refresh</button>
+        </div>
+        <div id="snapList"></div>
+      </div>
+    </section>
+
+    <section id="panel-core" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Muse Core System Files</h2>
+          <span class="badge ok" id="coreSnapBadge">latest</span>
+        </div>
+        <div class="split">
+          <div class="file-list" id="coreFileList"></div>
+          <pre class="code" id="coreFileContent">Select a core file to inspect.</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-vault" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Searchable Skills &amp; Memories Vault (FTS5 CJK + EN)</h2>
+        </div>
+        <div class="search-bar">
+          <input id="searchInput" placeholder="Search skills, memories, core files, or todo context..." onkeydown="if(event.key==='Enter')runSearch()" />
+          <button class="btn primary" onclick="runSearch()">Search</button>
+        </div>
+        <div id="searchResults"></div>
+        <div class="split" style="margin-top:14px;">
+          <div>
+            <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);">Backed-Up Skills</h3>
+            <div class="file-list" id="skillList"></div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);">Backed-Up Memories</h3>
+            <div class="file-list" id="memList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-todos" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Active Todos — Context, Progress &amp; Next Step</h2>
+          <span class="badge ok">Auto-restored to ~/TODOS_CONTEXT.md</span>
+        </div>
+        <div id="todoList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-head">
+        <h2>Connect to MuseBackup Server</h2>
+        <button class="btn" onclick="closeModal('authModal')">Close</button>
+      </div>
+      <div class="form-row">
+        <label>Bearer Token (from vault/.musebackup_state.json)</label>
+        <input id="tokenInput" type="password" placeholder="mb_..." />
+      </div>
+      <button class="btn primary" onclick="saveToken()">Save &amp; Sync</button>
+    </div>
+  </div>
+
+  <!-- One-Click Agent Migration Modal -->
+  <div id="migrateModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-head">
+        <h2>One-Click Muse Account Migration Prompts</h2>
+        <button class="btn" onclick="closeModal('migrateModal')">Close</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">
+        Paste Step 1 into your <strong>Old Muse Account</strong> to export everything. Paste Step 2 into your <strong>New Muse Account</strong> to restore &amp; verify SHA-256 checksums.
+      </p>
+      <div style="margin-bottom:14px;">
+        <div class="card-head">
+          <h2 style="font-size:14px;">Step 1 · Export from Old Muse Account</h2>
+          <button class="btn" onclick="copyText('exportPromptBox')">Copy</button>
+        </div>
+        <pre class="code" id="exportPromptBox"></pre>
+      </div>
+      <div>
+        <div class="card-head">
+          <h2 style="font-size:14px;">Step 2 · One-Click Import into New Muse Account</h2>
+          <button class="btn primary" onclick="copyText('importPromptBox')">Copy</button>
+        </div>
+        <pre class="code" id="importPromptBox"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '');
+    let state = {
+      token: localStorage.getItem('musebackup_token') || new URLSearchParams(window.location.search).get('token') || '',
+      snapshots: [],
+      bundle: null,
+      todos: [],
+      bootstrap: null,
+    };
+
+    if (new URLSearchParams(window.location.search).get('token')) {
+      localStorage.setItem('musebackup_token', state.token);
+    }
+
+    async function api(path, opts = {}) {
+      if (window.__MUSEBACKUP_PRELOAD__ && window.__MUSEBACKUP_PRELOAD__[path]) {
+        return window.__MUSEBACKUP_PRELOAD__[path];
+      }
+      const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+      if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+      const res = await fetch(BASE + path, Object.assign({}, opts, { headers }));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+    }
+    function openAuthModal() {
+      document.getElementById('tokenInput').value = state.token;
+      document.getElementById('authModal').classList.add('open');
+    }
+    function openMigrateModal() {
+      document.getElementById('migrateModal').classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function saveToken() {
+      state.token = document.getElementById('tokenInput').value.trim();
+      localStorage.setItem('musebackup_token', state.token);
+      closeModal('authModal');
+      (async () => {
+      await refreshAll();
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('tab')) switchTab(qs.get('tab'));
+      if (qs.get('modal') === 'migrate') openMigrateModal();
+    })();
+    }
+    function copyText(id) {
+      navigator.clipboard?.writeText(document.getElementById(id).textContent || '');
+    }
+
+    async function refreshAll() {
+      const pill = document.getElementById('statusPill');
+      const stText = document.getElementById('statusText');
+      try {
+        const [status, snaps, todos, boot] = await Promise.all([
+          api('/api/status'),
+          api('/api/snapshots'),
+          api('/api/todos'),
+          api('/api/agent-bootstrap'),
+        ]);
+        pill.classList.add('live');
+        stText.textContent = 'Live Server · v' + (status.version || '1.0.0');
+        state.snapshots = snaps.snapshots || [];
+        state.todos = todos.todos || [];
+        state.bootstrap = boot;
+
+        document.getElementById('statSnaps').textContent = state.snapshots.length;
+        const latest = state.snapshots[0];
+        document.getElementById('statLatest').textContent = latest ? `${latest.snapshot_id} (${latest.source_label})` : 'No backup yet';
+        document.getElementById('statCore').textContent = latest ? latest.core_files_count : 0;
+        document.getElementById('statSM').textContent = latest ? `${latest.skills_count} / ${latest.memories_count}` : '0 / 0';
+        document.getElementById('statTodos').textContent = state.todos.filter(t => t.status !== 'done').length;
+
+        document.getElementById('exportPromptBox').textContent = boot.export_prompt || '';
+        document.getElementById('importPromptBox').textContent = boot.import_prompt || '';
+
+        renderSnapshots();
+        renderTodos();
+        if (latest) {
+          const b = await api('/api/snapshots/' + latest.snapshot_id + '/bundle');
+          state.bundle = b.bundle;
+          renderBundle(state.bundle);
+        }
+      } catch (e) {
+        pill.classList.remove('live');
+        stText.textContent = 'Enter Token to Connect';
+      }
+    }
+
+    function renderSnapshots() {
+      const el = document.getElementById('snapList');
+      if (!state.snapshots.length) {
+        el.innerHTML = '<p style="color:var(--muted);font-size:13px;">No snapshots yet. Click "One-Click Agent Migration" to export your Muse account.</p>';
+        return;
+      }
+      el.innerHTML = state.snapshots.map(s => `
+        <div class="snap-row">
+          <div>
+            <div class="mono" style="font-weight:700;color:#34d399;">${s.snapshot_id}</div>
+            <div style="font-size:12px;color:var(--muted);">${s.source_label} · ${s.created_at}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="badge ok">Core ${s.core_files_count}</span>
+            <span class="badge ok">Skills ${s.skills_count}</span>
+            <span class="badge ok">Memories ${s.memories_count}</span>
+            <span class="badge warn">Todos ${s.todos_count}</span>
+            ${s.redacted_count ? `<span class="badge warn">Redacted ${s.redacted_count}</span>` : ''}
+          </div>
+          <div class="mono" style="color:var(--muted);">sha256: ${(s.bundle_sha256 || '').slice(0, 14)}…</div>
+          <div>
+            <button class="btn" onclick="inspectSnapshot('${s.snapshot_id}')">Inspect</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function inspectSnapshot(id) {
+      const b = await api('/api/snapshots/' + id + '/bundle');
+      state.bundle = b.bundle;
+      renderBundle(state.bundle);
+      switchTab('core');
+    }
+
+    function renderBundle(bundle) {
+      if (!bundle) return;
+      document.getElementById('coreSnapBadge').textContent = bundle.snapshot_id;
+      const coreList = document.getElementById('coreFileList');
+      const cfs = bundle.core_files || [];
+      coreList.innerHTML = cfs.map((f, idx) =>
+        `<button class="file-btn ${idx===0?'active':''}" onclick="showCoreFile(${idx})">${f.name}</button>`
+      ).join('');
+      if (cfs[0]) document.getElementById('coreFileContent').textContent = cfs[0].content || '';
+
+      document.getElementById('skillList').innerHTML = (bundle.skills || []).map(sk =>
+        `<div class="file-btn"><strong>${sk.slug}</strong> <span style="color:var(--muted);">(${1 + (sk.files||[]).length} files)</span></div>`
+      ).join('') || '<p style="color:var(--muted);font-size:13px;">No custom skills</p>';
+
+      document.getElementById('memList').innerHTML = (bundle.memories || []).map(m =>
+        `<div class="file-btn">${m.path}</div>`
+      ).join('') || '<p style="color:var(--muted);font-size:13px;">No memory files</p>';
+    }
+
+    function showCoreFile(idx) {
+      const cfs = (state.bundle && state.bundle.core_files) || [];
+      document.querySelectorAll('#coreFileList .file-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+      if (cfs[idx]) document.getElementById('coreFileContent').textContent = cfs[idx].content || '';
+    }
+
+    function renderTodos() {
+      const el = document.getElementById('todoList');
+      if (!state.todos.length) {
+        el.innerHTML = '<p style="color:var(--muted);font-size:13px;">No active todos synced yet.</p>';
+        return;
+      }
+      el.innerHTML = state.todos.map(t => `
+        <div class="todo-item">
+          <div class="todo-meta">
+            <span class="badge ${t.status === 'done' ? 'ok' : 'warn'}">${t.status.toUpperCase()}</span>
+            <span class="badge">${t.priority}</span>
+            <strong>${t.title}</strong>
+          </div>
+          ${t.context ? `<div class="todo-field"><strong>Context:</strong> ${t.context}</div>` : ''}
+          ${t.progress ? `<div class="todo-field"><strong>Progress:</strong> ${t.progress}</div>` : ''}
+          ${t.next_step ? `<div class="todo-field"><strong>Next Step:</strong> ${t.next_step}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function runSearch() {
+      const q = document.getElementById('searchInput').value.trim();
+      if (!q) return;
+      const res = await api('/api/search?q=' + encodeURIComponent(q));
+      const el = document.getElementById('searchResults');
+      if (!res.results.length) {
+        el.innerHTML = '<p style="color:var(--muted);font-size:13px;">No matches found.</p>';
+        return;
+      }
+      el.innerHTML = res.results.map(r => `
+        <div class="todo-item">
+          <div class="todo-meta">
+            <span class="badge ok">${r.kind}</span>
+            <span class="mono">${r.item_key}</span>
+          </div>
+          <div class="todo-field">${r.snippet}</div>
+        </div>
+      `).join('');
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
