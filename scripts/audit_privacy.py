@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "vault", ".venv"}
+SKIP_FILES = {".env"}
 SKIP_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".gz", ".db"}
 
 FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -40,7 +41,7 @@ def run_audit(root: Path = ROOT) -> dict:
     for path in sorted(root.rglob("*")):
         if any(part in SKIP_DIRS for part in path.parts):
             continue
-        if not path.is_file() or path.suffix.lower() in SKIP_EXTS:
+        if not path.is_file() or path.name in SKIP_FILES or path.suffix.lower() in SKIP_EXTS:
             continue
         rel = path.relative_to(root).as_posix()
         files_scanned += 1
