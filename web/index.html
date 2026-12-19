@@ -379,25 +379,39 @@
   <div id="migrateModal" class="modal-backdrop">
     <div class="modal">
       <div class="card-head">
-        <h2>One-Click Muse Account Migration Prompts</h2>
+        <h2>One-Click Muse Account Migration · 一键迁移提示词</h2>
         <button class="btn" onclick="closeModal('migrateModal')">Close</button>
       </div>
-      <p style="font-size:13px;color:var(--muted);margin-top:0;">
-        Paste Step 1 into your <strong>Old Muse Account</strong> to export everything. Paste Step 2 into your <strong>New Muse Account</strong> to restore &amp; verify SHA-256 checksums.
-      </p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="langZhBtn" class="btn primary" style="padding:5px 12px;font-size:12px;" onclick="setPromptLang('zh')">简体中文</button>
+          <button id="langEnBtn" class="btn" style="padding:5px 12px;font-size:12px;" onclick="setPromptLang('en')">English</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text);cursor:pointer;">
+          <input id="includeTokenChk" type="checkbox" checked onchange="renderMigrationPrompts()" />
+          <span>Auto-fill my connected Token (uncheck before screenshots) · 自动填入 Token</span>
+        </label>
+      </div>
       <div style="margin-bottom:14px;">
         <div class="card-head">
-          <h2 style="font-size:14px;">Step 1 · Export from Old Muse Account</h2>
-          <button class="btn" onclick="copyText('exportPromptBox')">Copy</button>
+          <h2 style="font-size:14px;">Step 1 · Export from Old Muse Account (旧号一键导出)</h2>
+          <button class="btn" onclick="copyText('exportPromptBox', this)">Copy</button>
         </div>
         <pre class="code" id="exportPromptBox"></pre>
       </div>
-      <div>
+      <div style="margin-bottom:14px;">
         <div class="card-head">
-          <h2 style="font-size:14px;">Step 2 · One-Click Import into New Muse Account</h2>
-          <button class="btn primary" onclick="copyText('importPromptBox')">Copy</button>
+          <h2 style="font-size:14px;">Step 2 · One-Click Restore &amp; Wake Up New Muse (新号一键复活)</h2>
+          <button class="btn primary" onclick="copyText('importPromptBox', this)">Copy</button>
         </div>
         <pre class="code" id="importPromptBox"></pre>
+      </div>
+      <div>
+        <div class="card-head">
+          <h2 style="font-size:14px;">Step 3 · Optional Daily Auto-Backup (每日防封自动备份)</h2>
+          <button class="btn" onclick="copyText('heartbeatPromptBox', this)">Copy</button>
+        </div>
+        <pre class="code" id="heartbeatPromptBox"></pre>
       </div>
     </div>
   </div>
@@ -450,8 +464,40 @@
       if (qs.get('modal') === 'migrate') openMigrateModal();
     })();
     }
-    function copyText(id) {
-      navigator.clipboard?.writeText(document.getElementById(id).textContent || '');
+    let promptLang = 'zh';
+    function setPromptLang(lang) {
+      promptLang = lang;
+      document.getElementById('langZhBtn').classList.toggle('primary', lang === 'zh');
+      document.getElementById('langEnBtn').classList.toggle('primary', lang === 'en');
+      renderMigrationPrompts();
+    }
+    function getLiveServerUrl() {
+      if (window.location.protocol.startsWith('http')) {
+        return (window.location.origin + BASE).replace(/\/$/, '');
+      }
+      return (state.bootstrap && state.bootstrap.server_url) || 'https://your-server.example.com/musebackup';
+    }
+    function renderMigrationPrompts() {
+      const base = getLiveServerUrl();
+      const useReal = document.getElementById('includeTokenChk')?.checked && state.token && state.token !== 'demo';
+      const tok = useReal ? state.token : 'YOUR_MUSEBACKUP_TOKEN';
+      const tpl = state.bootstrap && state.bootstrap.prompts && state.bootstrap.prompts[promptLang];
+      const serverPlaceholder = (state.bootstrap && state.bootstrap.server_url) || 'http://127.0.0.1:7332';
+      const fill = (s) => (s || '').split(serverPlaceholder).join(base).split('YOUR_MUSEBACKUP_TOKEN').join(tok);
+      if (tpl) {
+        document.getElementById('exportPromptBox').textContent = fill(tpl.export);
+        document.getElementById('importPromptBox').textContent = fill(tpl.import);
+        document.getElementById('heartbeatPromptBox').textContent = fill(tpl.heartbeat);
+      }
+    }
+    function copyText(id, btn) {
+      const text = document.getElementById(id).textContent || '';
+      navigator.clipboard?.writeText(text);
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = old; }, 1400);
+      }
     }
 
     async function refreshAll() {
@@ -477,8 +523,7 @@
         document.getElementById('statSM').textContent = latest ? `${latest.skills_count} / ${latest.memories_count}` : '0 / 0';
         document.getElementById('statTodos').textContent = state.todos.filter(t => t.status !== 'done').length;
 
-        document.getElementById('exportPromptBox').textContent = boot.export_prompt || '';
-        document.getElementById('importPromptBox').textContent = boot.import_prompt || '';
+        renderMigrationPrompts();
 
         renderSnapshots();
         renderTodos();

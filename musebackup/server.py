@@ -15,31 +15,59 @@ from .mcp_protocol import MCPHandler
 from .vault import MuseVault
 
 
-def _build_agent_bootstrap(public_url: str) -> dict[str, str]:
+def _build_agent_bootstrap(public_url: str) -> dict[str, Any]:
     base = public_url.rstrip("/")
-    export_prompt = (
-        f"Download and run the MuseBackup sync client to back up my current Muse account "
-        f"(SOUL.md, IDENTITY.md, USER.md, MEMORY.md, AGENTS.md, TOOLS.md, skills/, memory/, dreams/, and active todos/progress):\n\n"
-        f"```bash\n"
-        f"curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py\n"
-        f"python3 /tmp/muse_sync.py export --server {base} --token YOUR_MUSEBACKUP_TOKEN --home ~ --label muse-primary --redact\n"
-        f"```"
+    tok = "YOUR_MUSEBACKUP_TOKEN"
+
+    export_en = (
+        "Back up my entire current Muse account for safe migration:\n\n"
+        "1. First, summarize all active/in-progress tasks (title, context, current progress, next step) and merge them into ~/todos/todos.json so nothing in conversation memory is lost.\n"
+        "2. Run this single command to export core files (SOUL/IDENTITY/USER/MEMORY/AGENTS/TOOLS/HEARTBEAT), custom skills, memories, and todos with automatic secret redaction:\n\n"
+        f"curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py && python3 /tmp/muse_sync.py export --server {base} --token {tok} --home ~ --label muse-primary --redact\n\n"
+        "3. Reply with a short backup receipt: snapshot_id, file counts per category, and how many secrets were redacted."
     )
-    import_prompt = (
-        f"Restore my previous Muse account snapshot (core files, skills, memories, and active todos/progress) into this new Muse account:\n\n"
-        f"```bash\n"
-        f"curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py\n"
-        f"python3 /tmp/muse_sync.py import --server {base} --token YOUR_MUSEBACKUP_TOKEN --home ~ --snapshot latest --mode merge\n"
-        f"python3 /tmp/muse_sync.py verify --server {base} --token YOUR_MUSEBACKUP_TOKEN --home ~ --snapshot latest\n"
-        f"```\n\n"
-        f"After verification passes, read ~/TODOS_CONTEXT.md and summarize my active tasks so we can continue right where we left off."
+    import_en = (
+        "Restore my backed-up Muse account into this new Muse account:\n\n"
+        "1. Run this single command to pull the latest snapshot, safely back up any pre-existing files, and verify SHA-256 checksums:\n\n"
+        f"curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py && python3 /tmp/muse_sync.py import --server {base} --token {tok} --home ~ --snapshot latest --mode merge && python3 /tmp/muse_sync.py verify --server {base} --token {tok} --home ~ --snapshot latest\n\n"
+        "2. Once verification passes, immediately read ~/SOUL.md, ~/USER.md, ~/MEMORY.md, ~/AGENTS.md, and ~/TODOS_CONTEXT.md.\n"
+        "3. Greet me in your restored persona and summarize my active tasks and next steps so we can pick up right where we left off."
     )
+    heartbeat_en = (
+        "Add a daily anti-ban backup routine to ~/HEARTBEAT.md so my Muse workspace is backed up every day automatically:\n"
+        f"Run: curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py && python3 /tmp/muse_sync.py export --server {base} --token {tok} --home ~ --label muse-daily --redact"
+    )
+
+    export_zh = (
+        "请帮我把当前 Muse 账号做一次完整迁移备份：\n\n"
+        "1. 先把我们最近进行中的待办事项（包含任务标题、背景上下文、当前进展、下一步动作）整理并合并写入 ~/todos/todos.json（不要丢失旧记录）。\n"
+        "2. 执行下面这条命令，自动打包核心文件（SOUL/IDENTITY/USER/MEMORY/AGENTS/TOOLS/HEARTBEAT）、自定义 skills、历史记忆和待办进展，并在上传前自动脱敏密钥：\n\n"
+        f"curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py && python3 /tmp/muse_sync.py export --server {base} --token {tok} --home ~ --label muse-primary --redact\n\n"
+        "3. 完成后只给我看一张简短回执：快照 ID、各类文件备份数量、以及脱敏了多少处敏感信息。"
+    )
+    import_zh = (
+        "请把我之前备份的 Muse 账号完整恢复到这个新号：\n\n"
+        "1. 执行下面这条命令，拉取最新快照并做逐文件 SHA-256 校验（覆盖前会自动备份当前原有文件）：\n\n"
+        f"curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py && python3 /tmp/muse_sync.py import --server {base} --token {tok} --home ~ --snapshot latest --mode merge && python3 /tmp/muse_sync.py verify --server {base} --token {tok} --home ~ --snapshot latest\n\n"
+        "2. 确认校验全部通过后，立刻读取 ~/SOUL.md、~/USER.md、~/MEMORY.md、~/AGENTS.md 和 ~/TODOS_CONTEXT.md。\n"
+        "3. 按照你恢复后的角色风格跟我打个招呼，并列出当前未完成的待办和下一步动作，我们直接接着干活。"
+    )
+    heartbeat_zh = (
+        "请在 ~/HEARTBEAT.md 里新增一条每日自动备份任务，防止账号突发异常丢失记忆和待办：\n"
+        f"每天执行：curl -fsSL {base}/scripts/muse_sync.py -o /tmp/muse_sync.py && python3 /tmp/muse_sync.py export --server {base} --token {tok} --home ~ --label muse-daily --redact"
+    )
+
     return {
         "server_url": base,
         "mcp_url": f"{base}/mcp",
         "sync_script_url": f"{base}/scripts/muse_sync.py",
-        "export_prompt": export_prompt,
-        "import_prompt": import_prompt,
+        "export_prompt": export_en,
+        "import_prompt": import_en,
+        "heartbeat_prompt": heartbeat_en,
+        "prompts": {
+            "zh": {"export": export_zh, "import": import_zh, "heartbeat": heartbeat_zh},
+            "en": {"export": export_en, "import": import_en, "heartbeat": heartbeat_en},
+        },
     }
 
 
